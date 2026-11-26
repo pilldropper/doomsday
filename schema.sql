@@ -52,6 +52,7 @@ CREATE TABLE IF NOT EXISTS seats (
 );
 
 ALTER TABLE seats ADD COLUMN IF NOT EXISTS booking_schedule_id UUID REFERENCES movie_schedules(id) ON DELETE CASCADE;
+ALTER TABLE seats ADD COLUMN IF NOT EXISTS user_selectable BOOLEAN NOT NULL DEFAULT false;
 CREATE UNIQUE INDEX IF NOT EXISTS seats_booking_schedule_position_idx
   ON seats (booking_schedule_id, row_label, seat_number);
 

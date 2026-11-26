@@ -21,6 +21,7 @@ export type GroupSeat = {
   row_label: string;
   seat_number: number;
   status: "available" | "held" | "occupied" | "unavailable" | "space";
+  user_selectable: boolean;
   user_id: string | null;
   users?: { name: string; avatar_url: string } | null;
 };
@@ -77,6 +78,7 @@ export async function ensureGroupSeatMap(scheduleId: string): Promise<void> {
         row_label: rowLabel,
         seat_number: seatNumber,
         status: aislePositions.includes(seatNumber) ? "space" : "available",
+        user_selectable: false,
       };
     });
   });

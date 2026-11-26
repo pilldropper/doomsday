@@ -10,7 +10,6 @@ import {
   Armchair,
   CalendarCheck,
   CheckCircle2,
-  Sparkles,
 } from "lucide-react";
 import type { GroupSeat } from "@/lib/groupBooking";
 
@@ -78,7 +77,7 @@ export default function SeatSelection({
       toast("That's already your locked seat!");
       return;
     }
-    if (seat.status !== "available") return;
+    if (seat.status !== "available" || !seat.user_selectable) return;
 
     setSelectedSeat(seat);
     setIsModalOpen(true);
@@ -94,6 +93,7 @@ export default function SeatSelection({
         .update({ status: "occupied", user_id: user.id })
         .eq("id", selectedSeat.id)
         .eq("status", "available")
+        .eq("user_selectable", true)
         .select()
         .maybeSingle();
 
@@ -102,7 +102,7 @@ export default function SeatSelection({
         return;
       }
       if (!claimed) {
-        toast.error("Someone just claimed that seat! Pick another one.");
+        toast.error("That seat is no longer open. Choose another seat.");
         return;
       }
 
@@ -148,6 +148,9 @@ export default function SeatSelection({
   };
 
   const rows = Array.from(new Set(seats.map((s) => s.row_label))).sort();
+  const selectableSeatCount = seats.filter(
+    (seat) => seat.status === "available" && seat.user_selectable
+  ).length;
 
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-10 pb-24 space-y-10">
@@ -159,8 +162,12 @@ export default function SeatSelection({
           Claim Your Seat
         </h1>
         <p className="text-sm text-neutral-400 max-w-lg mx-auto">
-          Select any glowing green chair to lock it under{" "}
+          The map shows where other group members are buying their seats, so
+          use it to coordinate if you want to sit nearby. Select a green seat
+          opened by Overwatch to mark your choice under{" "}
           <span className="text-neutral-200 font-medium">{user?.name}</span>.
+          This does not purchase a ticket; confirm availability when buying
+          through MovieWorld.
           {myCurrentSeat && " Click another open seat anytime to switch."}
         </p>
       </header>
@@ -200,15 +207,14 @@ export default function SeatSelection({
               Click any open seat to switch
             </span>
           </div>
-        ) : (
-          <div className="flex items-center justify-center gap-2 p-3.5 rounded-xl bg-neutral-900/70 border border-neutral-800 text-neutral-300 text-xs sm:text-sm">
-            <Sparkles className="w-4 h-4 text-green-400 shrink-0" />
-            <span>
-              You are cleared! Click any green seat below to claim your spot.
-            </span>
-          </div>
-        )}
+        ) : null}
       </div>
+
+      {isGoing && !myCurrentSeat && selectableSeatCount === 0 && (
+        <p className="text-center text-sm text-neutral-500">
+          No seats are open yet. Check back after Overwatch marks seats available.
+        </p>
+      )}
 
       {/* Screen Indicator */}
       <div className="w-full max-w-3xl mx-auto pt-2">
@@ -233,18 +239,22 @@ export default function SeatSelection({
                 .filter((s) => s.row_label === row)
                 .map((seat) => {
                   const isMine = user && seat.user_id === user.id;
+                  const isOpen =
+                    seat.status === "available" && seat.user_selectable;
                   return (
                     <button
                       key={seat.id}
                       onClick={() => handleSeatClick(seat)}
-                      disabled={seat.status !== "available" && !isMine}
+                      disabled={!isOpen && !isMine}
                       className={`
                         relative w-12 h-12 sm:w-14 sm:h-14 rounded-t-xl rounded-b-md border transition-all duration-150 flex flex-col items-center justify-center overflow-hidden
                         ${
                           isMine
                             ? "border-green-400 bg-green-500/20 ring-2 ring-green-500/40 shadow-[0_0_20px_rgba(34,197,94,0.3)]"
-                            : seat.status === "available"
+                            : isOpen
                             ? "border-green-500/40 bg-green-950/20 hover:bg-green-500/20 hover:border-green-400 cursor-pointer"
+                            : seat.status === "available"
+                            ? "border-neutral-800 bg-neutral-950/70 cursor-not-allowed"
                             : seat.status === "occupied"
                             ? "border-neutral-700 bg-neutral-900 cursor-not-allowed"
                             : seat.status === "held"
@@ -260,7 +270,9 @@ export default function SeatSelection({
                           : seat.status === "held"
                           ? `Held for the group: Seat ${seat.row_label}${seat.seat_number}`
                           : seat.status === "available"
-                          ? `Seat ${seat.row_label}${seat.seat_number} — Available`
+                          ? isOpen
+                            ? `Seat ${seat.row_label}${seat.seat_number} — Open for selection`
+                            : `Seat ${seat.row_label}${seat.seat_number} — Not opened yet`
                           : "Unavailable"
                       }
                     >
@@ -291,7 +303,7 @@ export default function SeatSelection({
                       ) : (
                         <span
                           className={`text-xs font-mono font-bold ${
-                            seat.status === "available"
+                            isOpen
                               ? "text-green-400"
                               : seat.status === "held"
                               ? "text-amber-300"
@@ -323,7 +335,11 @@ export default function SeatSelection({
       <div className="flex flex-wrap items-center justify-center gap-6 pt-4 text-xs text-neutral-400">
         <div className="flex items-center gap-2">
           <span className="w-3.5 h-3.5 rounded-sm border border-green-500/50 bg-green-950/40" />
-          <span>Available</span>
+          <span>Open for selection</span>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="w-3.5 h-3.5 rounded-sm border border-neutral-800 bg-neutral-950" />
+          <span>Not opened yet</span>
         </div>
         <div className="flex items-center gap-2">
           <span className="w-3.5 h-3.5 rounded-sm border border-green-400 bg-green-500/40" />

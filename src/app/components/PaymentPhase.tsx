@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -13,7 +14,6 @@ import {
   Clock,
   ExternalLink,
   AlertTriangle,
-  QrCode,
 } from "lucide-react";
 
 type FundingMember = {
@@ -118,11 +118,7 @@ export default function PaymentPhase() {
     }
   };
 
-  // Use available members if any confirmed, otherwise all members
-  const activePool =
-    members.some((m) => m.is_available === true)
-      ? members.filter((m) => m.is_available === true)
-      : members;
+  const activePool = members;
 
   const paidCount = activePool.filter(
     (u) => u.payment_status === "approved" || u.payment_status === "pending"
@@ -144,18 +140,23 @@ export default function PaymentPhase() {
           <h1 className="text-3xl sm:text-4xl font-extrabold text-white tracking-tight">
             Track Payment
           </h1>
+          <Link
+            href="/overwatch"
+            className="text-[10px] text-neutral-700 hover:text-neutral-400 transition-colors"
+          >
+            Organizer sign-in
+          </Link>
         </div>
         <p className="text-sm sm:text-base text-neutral-400">
-          Send your ticket share to any account below and upload your receipt
-          screenshot for admin review. Seat selection is handled separately
-          below.
+          Upload your payment or ticket receipt for Marvin to review. Receipt
+          upload is optional for seat selection.
         </p>
       </header>
 
       {/* Live Progress Card */}
       <div className="bg-neutral-900/60 border border-neutral-800/90 p-5 sm:p-6 rounded-2xl space-y-4">
         <div className="flex items-center justify-between text-xs font-mono uppercase tracking-wider">
-          <span className="text-neutral-400">kirigta Funding Pool</span>
+          <span className="text-neutral-400">All-member payment tracker</span>
           <span className="text-green-400 font-bold">
             {paidCount} / {totalCount} Submitted ({approvedCount} Verified)
           </span>
@@ -204,25 +205,10 @@ export default function PaymentPhase() {
         )}
       </div>
 
-      {/* Payment Channels & Upload */}
       <div className="bg-neutral-900/60 border border-neutral-800/90 p-5 sm:p-6 rounded-2xl space-y-6">
-        <div className="space-y-3">
-          <Label className="text-xs font-mono uppercase tracking-wider text-neutral-400">
-            Transfer Channels
-          </Label>
-          <div className="grid grid-cols-3 gap-3">
-            {["Maya", "GoTyme", "MariBank"].map((channel) => (
-              <div
-                key={channel}
-                className="p-4 bg-neutral-950/90 border border-neutral-800 rounded-xl flex flex-col items-center justify-center gap-2 text-center"
-              >
-                <QrCode className="w-7 h-7 text-neutral-500" />
-                <span className="text-xs font-semibold text-neutral-300">
-                  {channel}
-                </span>
-              </div>
-            ))}
-          </div>
+        <div className="rounded-lg border border-neutral-800 bg-neutral-950/70 p-3 text-xs leading-relaxed text-neutral-300">
+          Marvin will collect payments directly. Upload a screenshot of your
+          payment or ticket receipt here so he can update your status.
         </div>
 
         {user?.payment_receipt_url && !isReplacing ? (
@@ -262,7 +248,7 @@ export default function PaymentPhase() {
             </div>
             <p className="text-xs text-neutral-300 leading-relaxed">
               {user.payment_status === "approved"
-                ? "Your ticket funds are verified. Your payment status is recorded."
+                ? "Your payment or ticket receipt is verified."
                 : "Your receipt screenshot has been uploaded. Once verified by admin, your status will switch to Approved automatically."}
             </p>
             {user.payment_status !== "approved" && (
@@ -285,7 +271,7 @@ export default function PaymentPhase() {
                 htmlFor="receipt"
                 className="text-xs font-mono uppercase tracking-wider text-neutral-400"
               >
-                Upload Payment Receipt Screenshot
+                Upload Payment or Ticket Receipt
               </Label>
               <label
                 htmlFor="receipt"
@@ -310,7 +296,7 @@ export default function PaymentPhase() {
                       : "Click to attach receipt image"}
                   </div>
                   <div className="text-xs text-neutral-500">
-                    Screenshot of your transfer confirmation
+                    Screenshot of your payment or ticket receipt
                   </div>
                 </div>
                 <input
@@ -362,6 +348,7 @@ export default function PaymentPhase() {
           non-refundable.
         </p>
       </section>
+
     </div>
   );
 }

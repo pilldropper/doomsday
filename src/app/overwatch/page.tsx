@@ -13,6 +13,7 @@ import {
   Shield,
   Trash2,
   Trophy,
+  X,
 } from "lucide-react";
 import {
   ensureGroupSchedule,
@@ -97,6 +98,10 @@ export default function AdminDashboard() {
   const [selectedSeat, setSelectedSeat] = useState<GroupSeat | null>(null);
   const [selectedAttendeeId, setSelectedAttendeeId] = useState("");
   const [isSavingSeat, setIsSavingSeat] = useState(false);
+  const [receiptPreview, setReceiptPreview] = useState<{
+    url: string;
+    memberName: string;
+  } | null>(null);
   const [newChoiceDate, setNewChoiceDate] = useState("2026-12-20");
   const [newChoiceTime, setNewChoiceTime] = useState("15:30");
   const [newCustomChoice, setNewCustomChoice] = useState("");
@@ -201,6 +206,15 @@ export default function AdminDashboard() {
     };
   }, [isAuthenticated, isDataReady, scheduleId]);
 
+  useEffect(() => {
+    if (!receiptPreview) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setReceiptPreview(null);
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [receiptPreview]);
+
   const handleLogin = (event: React.FormEvent) => {
     event.preventDefault();
     if (
@@ -250,7 +264,11 @@ export default function AdminDashboard() {
   const deleteUser = async (user: AdminUser) => {
     const { error: seatError } = await supabase
       .from("seats")
-      .update({ status: "available", user_id: null })
+      .update({
+        status: "available",
+        user_id: null,
+        user_selectable: false,
+      })
       .eq("booking_schedule_id", scheduleId)
       .eq("user_id", user.id);
     if (seatError) {
@@ -375,13 +393,14 @@ export default function AdminDashboard() {
 
   const updateSeat = async (
     seat: GroupSeat,
-    updates: Pick<GroupSeat, "status" | "user_id">
+    updates: Pick<GroupSeat, "status" | "user_id" | "user_selectable">
   ) => {
     let query = supabase
       .from("seats")
       .update(updates)
       .eq("id", seat.id)
-      .eq("status", seat.status);
+      .eq("status", seat.status)
+      .eq("user_selectable", seat.user_selectable);
     query = seat.user_id
       ? query.eq("user_id", seat.user_id)
       : query.is("user_id", null);
@@ -404,7 +423,13 @@ export default function AdminDashboard() {
     setIsSavingSeat(true);
     try {
       const nextStatus = seat.status === "held" ? "available" : "held";
-      if (await updateSeat(seat, { status: nextStatus, user_id: null })) {
+      if (
+        await updateSeat(seat, {
+          status: nextStatus,
+          user_id: null,
+          user_selectable: false,
+        })
+      ) {
         toast.success(
           nextStatus === "held"
             ? `Seat ${seat.row_label}${seat.seat_number} held for the group.`
@@ -421,8 +446,39 @@ export default function AdminDashboard() {
   const releaseSeat = async (seat: GroupSeat) => {
     setIsSavingSeat(true);
     try {
-      if (await updateSeat(seat, { status: "available", user_id: null })) {
+      if (
+        await updateSeat(seat, {
+          status: "available",
+          user_id: null,
+          user_selectable: false,
+        })
+      ) {
         toast.success(`Seat ${seat.row_label}${seat.seat_number} released.`);
+        setSelectedSeat(null);
+        await fetchData();
+      }
+    } finally {
+      setIsSavingSeat(false);
+    }
+  };
+
+  const toggleSeatSelection = async (seat: GroupSeat) => {
+    if (seat.status !== "available") return;
+    setIsSavingSeat(true);
+    try {
+      const nextSelectable = !seat.user_selectable;
+      if (
+        await updateSeat(seat, {
+          status: "available",
+          user_id: null,
+          user_selectable: nextSelectable,
+        })
+      ) {
+        toast.success(
+          nextSelectable
+            ? `Seat ${seat.row_label}${seat.seat_number} opened for users.`
+            : `Seat ${seat.row_label}${seat.seat_number} closed to new selections.`
+        );
         setSelectedSeat(null);
         await fetchData();
       }
@@ -445,6 +501,7 @@ export default function AdminDashboard() {
       const assigned = await updateSeat(selectedSeat, {
         status: "occupied",
         user_id: selectedAttendeeId,
+        user_selectable: false,
       });
       if (!assigned) return;
 
@@ -452,6 +509,7 @@ export default function AdminDashboard() {
         const released = await updateSeat(previousSeat, {
           status: "available",
           user_id: null,
+          user_selectable: false,
         });
         if (!released) {
           const rollbackError = await supabase
@@ -459,6 +517,7 @@ export default function AdminDashboard() {
             .update({
               status: originalSeat.status,
               user_id: originalSeat.user_id,
+              user_selectable: originalSeat.user_selectable,
             })
             .eq("id", originalSeat.id)
             .eq("user_id", selectedAttendeeId);
@@ -595,6 +654,26 @@ export default function AdminDashboard() {
         </div>
       </div>
 
+      <section className="rounded-xl border border-amber-500/25 bg-amber-950/20 p-4 sm:p-5 space-y-2">
+        <h2 className="text-sm font-bold text-amber-200">
+          Marvin&apos;s organizer guide
+        </h2>
+        <ol className="list-decimal pl-5 text-xs leading-relaxed text-amber-100/80 space-y-1">
+          <li>
+            In Payments &amp; Roster, expand receipts and mark each member&apos;s
+            payment status.
+          </li>
+          <li>
+            In Group Seat Builder, open seats for users, hold seats for the
+            group, or assign them to confirmed attendees.
+          </li>
+          <li>
+            Users can claim only seats marked open. Seat selection does not
+            require a receipt.
+          </li>
+        </ol>
+      </section>
+
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <SummaryCard label="Registered members" value={users.length} />
         <SummaryCard label="Confirmed going" value={goingCount} />
@@ -657,14 +736,26 @@ export default function AdminDashboard() {
                     </td>
                     <td className="p-4">
                       {user.payment_receipt_url ? (
-                        <a
-                          href={String(user.payment_receipt_url)}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="text-green-400 hover:underline"
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setReceiptPreview({
+                              url: String(user.payment_receipt_url),
+                              memberName: user.name,
+                            })
+                          }
+                          className="inline-flex items-center gap-2 text-green-400 hover:text-green-300"
                         >
-                          View receipt
-                        </a>
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={String(user.payment_receipt_url)}
+                            alt={`${user.name}'s receipt thumbnail`}
+                            className="h-9 w-12 rounded border border-neutral-700 bg-neutral-950 object-cover"
+                          />
+                          <span className="underline underline-offset-2">
+                            Expand
+                          </span>
+                        </button>
                       ) : (
                         <span className="text-neutral-600">None</span>
                       )}
@@ -989,8 +1080,9 @@ export default function AdminDashboard() {
           <div>
             <h2 className="text-lg text-white font-bold">Group Seat Builder</h2>
             <p className="text-xs text-neutral-500 mt-1">
-              Click a seat, then hold it for the group, assign it to an attendee,
-              or release it. Changes save immediately.
+              Click a seat to open it for users, hold it for the group, assign it
+              to an attendee, or release it. Only explicitly opened seats can
+              be claimed.
             </p>
           </div>
 
@@ -1038,7 +1130,9 @@ export default function AdminDashboard() {
                                 : seat.status === "held"
                                 ? "Held for group"
                                 : seat.status === "available"
-                                ? "Available"
+                                ? seat.user_selectable
+                                  ? "Open for users"
+                                  : "Not open to users"
                                 : seat.status
                             }`}
                             className={`w-9 h-9 sm:w-11 sm:h-11 rounded-md border text-[10px] sm:text-xs font-bold ${
@@ -1051,7 +1145,9 @@ export default function AdminDashboard() {
                                 : seat.status === "held"
                                 ? "bg-amber-950/50 border-amber-500/50 text-amber-200"
                                 : seat.status === "available"
-                                ? "bg-green-950/30 border-green-500/40 text-green-300 hover:bg-green-500/20"
+                                ? seat.user_selectable
+                                    ? "bg-green-950/30 border-green-500/40 text-green-300 hover:bg-green-500/20"
+                                    : "bg-neutral-900 border-neutral-700 text-neutral-400"
                                 : "bg-transparent border-dashed border-neutral-800 text-neutral-700"
                             }`}
                           >
@@ -1079,10 +1175,20 @@ export default function AdminDashboard() {
           </div>
 
           <div className="flex flex-wrap justify-center gap-4 text-xs text-neutral-400">
-            <Legend color="bg-green-950 border-green-500/40" label="Available" />
+            <Legend
+              color="bg-green-950 border-green-500/40"
+              label="Open for users"
+            />
+            <Legend
+              color="bg-neutral-900 border-neutral-700"
+              label="Not opened"
+            />
             <Legend color="bg-amber-950 border-amber-500/50" label="Held" />
             <Legend color="bg-blue-950 border-blue-500/50" label="Assigned" />
-            <Legend color="bg-transparent border-dashed border-neutral-700" label="Aisle" />
+            <Legend
+              color="bg-transparent border-dashed border-neutral-700"
+              label="Aisle"
+            />
           </div>
 
           {selectedSeat && selectedSeat.status !== "space" && (
@@ -1094,6 +1200,11 @@ export default function AdminDashboard() {
                 </h3>
                 <p className="text-xs text-neutral-500 mt-1">
                   Status: {selectedSeat.status}
+                  {selectedSeat.status === "available"
+                    ? selectedSeat.user_selectable
+                      ? " · open to users"
+                      : " · not open to users"
+                    : ""}
                   {selectedSeat.users?.name
                     ? ` · ${selectedSeat.users.name}`
                     : ""}
@@ -1132,6 +1243,17 @@ export default function AdminDashboard() {
                 >
                   Assign / Reassign
                 </Button>
+                {selectedSeat.status === "available" && (
+                  <Button
+                    variant="outline"
+                    onClick={() => toggleSeatSelection(selectedSeat)}
+                    disabled={isSavingSeat}
+                  >
+                    {selectedSeat.user_selectable
+                      ? "Stop User Selection"
+                      : "Open for Users"}
+                  </Button>
+                )}
                 {(selectedSeat.status === "available" ||
                   selectedSeat.status === "held") && (
                   <Button
@@ -1164,6 +1286,48 @@ export default function AdminDashboard() {
             </div>
           )}
         </section>
+      )}
+      {receiptPreview && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Receipt image for ${receiptPreview.memberName}`}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-3 sm:p-6"
+        >
+          <div className="flex max-h-full w-full max-w-6xl flex-col overflow-hidden rounded-xl border border-neutral-700 bg-neutral-950 shadow-2xl">
+            <div className="flex items-center justify-between gap-4 border-b border-neutral-800 px-4 py-3">
+              <h2 className="truncate text-sm font-semibold text-white">
+                Receipt · {receiptPreview.memberName}
+              </h2>
+              <div className="flex shrink-0 items-center gap-3">
+                <a
+                  href={receiptPreview.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-xs text-green-400 underline underline-offset-2 hover:text-green-300"
+                >
+                  Open original
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setReceiptPreview(null)}
+                  aria-label="Close receipt preview"
+                  className="rounded-md p-1.5 text-neutral-400 hover:bg-neutral-800 hover:text-white"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+            <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto p-2 sm:p-4">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={receiptPreview.url}
+                alt={`Receipt from ${receiptPreview.memberName}`}
+                className="max-h-[80vh] max-w-full object-contain"
+              />
+            </div>
+          </div>
+        </div>
       )}
       <Toaster theme="dark" position="top-center" />
     </div>

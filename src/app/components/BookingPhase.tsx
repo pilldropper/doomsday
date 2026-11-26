@@ -62,10 +62,24 @@ export default function BookingPhase() {
         </h1>
         <p className="text-sm text-neutral-400">{getGroupShowingLabel()}</p>
         <p className="text-xs text-neutral-500">
-          Payment approval and seat selection are tracked separately. Everyone
-          who confirmed they are going can choose an available seat.
+          Payment approval and seat selection are separate. Everyone who
+          confirmed they are going can choose a seat opened by Overwatch.
         </p>
       </header>
+
+      <section className="max-w-3xl mx-auto rounded-xl border border-blue-500/25 bg-blue-950/20 p-4 sm:p-5 space-y-2">
+        <h2 className="text-sm font-bold text-blue-200">
+          Book with Marvin or buy your own ticket
+        </h2>
+        <p className="text-xs sm:text-sm leading-relaxed text-blue-100/80">
+          Ask Marvin to buy your ticket with the group, or purchase it yourself
+          for {getGroupShowingLabel()}. If you buy your own ticket, upload the
+          receipt below so Marvin can keep track. To sit near each other,
+          coordinate seat numbers using the seat map further down before
+          tickets are purchased. Claiming a seat on the map records your choice;
+          it does not buy a ticket.
+        </p>
+      </section>
 
       {errorMessage ? (
         <div
