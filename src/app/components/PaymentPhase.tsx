@@ -24,11 +24,7 @@ type FundingMember = {
   is_available: boolean | null;
 };
 
-export default function PaymentPhase({
-  appState,
-}: {
-  appState?: Record<string, unknown> | null;
-}) {
+export default function PaymentPhase() {
   const { user, setUser } = useUser();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isReplacing, setIsReplacing] = useState(false);
@@ -142,21 +138,17 @@ export default function PaymentPhase({
     <div className="max-w-3xl mx-auto px-4 sm:px-6 pt-10 space-y-8">
       <header className="space-y-3">
         <div className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-widest text-green-400">
-          <CreditCard className="w-3.5 h-3.5" /> Phase 3 {"//"} Ticket Pool
+          <CreditCard className="w-3.5 h-3.5" /> Final Booking {"//"} Payment
         </div>
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h1 className="text-3xl sm:text-4xl font-extrabold text-white tracking-tight">
-            Fund the Mission
+            Track Payment
           </h1>
-          {Boolean(appState?.winning_date) && (
-            <span className="text-xs font-mono px-2.5 py-1 rounded-md bg-green-500/10 border border-green-500/30 text-green-400">
-              Showtime: {String(appState?.winning_date)}
-            </span>
-          )}
         </div>
         <p className="text-sm sm:text-base text-neutral-400">
-          Send your ticket share to any account below and upload your
-          receipt screenshot to unlock seat selection.
+          Send your ticket share to any account below and upload your receipt
+          screenshot for admin review. Seat selection is handled separately
+          below.
         </p>
       </header>
 
@@ -270,7 +262,7 @@ export default function PaymentPhase({
             </div>
             <p className="text-xs text-neutral-300 leading-relaxed">
               {user.payment_status === "approved"
-                ? "Your ticket funds are verified. You're cleared for the live seat selection phase."
+                ? "Your ticket funds are verified. Your payment status is recorded."
                 : "Your receipt screenshot has been uploaded. Once verified by admin, your status will switch to Approved automatically."}
             </p>
             {user.payment_status !== "approved" && (

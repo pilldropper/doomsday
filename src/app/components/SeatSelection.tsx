@@ -1,39 +1,47 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { toast } from "sonner";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useUser } from "@/lib/UserContext";
-import { Armchair, CheckCircle2, Lock, Sparkles } from "lucide-react";
+import {
+  Armchair,
+  CalendarCheck,
+  CheckCircle2,
+  Sparkles,
+} from "lucide-react";
+import type { GroupSeat } from "@/lib/groupBooking";
 
-type Seat = {
-  id: string;
-  booking_schedule_id: string | null;
-  row_label: string;
-  seat_number: number;
-  status: "available" | "occupied" | "unavailable" | "space";
-  user_id: string | null;
-  users?: { name: string; avatar_url: string };
-};
-
-function formatTime12h(time24: string): string {
-  const [hourText, minute] = time24.slice(0, 5).split(":");
-  let hour = Number(hourText);
-  if (!Number.isFinite(hour) || !minute) return time24;
-  const period = hour >= 12 ? "PM" : "AM";
-  hour = hour % 12 || 12;
-  return `${hour}:${minute} ${period}`;
-}
-
-export default function SeatSelection() {
+export default function SeatSelection({
+  scheduleId,
+  scheduleLabel,
+}: {
+  scheduleId: string;
+  scheduleLabel: string;
+}) {
   const { user } = useUser();
-  const [seats, setSeats] = useState<Seat[]>([]);
-  const [scheduleLabel, setScheduleLabel] = useState("Selected showtime");
-  const [selectedSeat, setSelectedSeat] = useState<Seat | null>(null);
+  const [seats, setSeats] = useState<GroupSeat[]>([]);
+  const [selectedSeat, setSelectedSeat] = useState<GroupSeat | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isClaiming, setIsClaiming] = useState(false);
+
+  const fetchSeats = useCallback(async () => {
+    const { data, error } = await supabase
+      .from("seats")
+      .select("*, users(name, avatar_url)")
+      .eq("booking_schedule_id", scheduleId)
+      .order("row_label", { ascending: true })
+      .order("seat_number", { ascending: true });
+
+    if (error) {
+      console.error("Error fetching group seats:", error);
+      toast.error("Could not load the group seat map.");
+      return;
+    }
+    if (data) setSeats(data as GroupSeat[]);
+  }, [scheduleId]);
 
   useEffect(() => {
     fetchSeats();
@@ -52,57 +60,18 @@ export default function SeatSelection() {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, []);
-
-  async function fetchSeats() {
-    const { data: state } = await supabase
-      .from("app_state")
-      .select("booking_schedule_id")
-      .eq("id", 1)
-      .single();
-    const scheduleId = state?.booking_schedule_id as string | null;
-    if (!scheduleId) {
-      setSeats([]);
-      setScheduleLabel("No group booking showtime selected");
-      return;
-    }
-    if (scheduleId) {
-      const { data: schedule } = await supabase
-        .from("movie_schedules")
-        .select("venue, show_date, cinema, showtime")
-        .eq("id", scheduleId)
-        .maybeSingle();
-      if (schedule) {
-        setScheduleLabel(
-          `${schedule.venue} · ${schedule.show_date} · ${schedule.cinema} · ${String(
-            formatTime12h(String(schedule.showtime))
-          ).slice(0, 5)}`
-        );
-      }
-    }
-    const { data, error } = await supabase
-      .from("seats")
-      .select("*, users(name, avatar_url)")
-      .eq("booking_schedule_id", scheduleId)
-      .order("row_label", { ascending: true })
-      .order("seat_number", { ascending: true });
-
-    if (error) console.error("Error fetching seats:", error);
-    if (data) setSeats(data as Seat[]);
-  }
+  }, [fetchSeats]);
 
   const myCurrentSeat = user
     ? seats.find((s) => s.user_id === user.id && s.status === "occupied")
     : undefined;
 
-  const isApproved = user?.payment_status === "approved";
+  const isGoing = user?.is_available === true;
 
-  const handleSeatClick = (seat: Seat) => {
+  const handleSeatClick = (seat: GroupSeat) => {
     if (!user) return;
-    if (!isApproved) {
-      toast.error(
-        "Your payment must be approved by the admin before you can claim a seat."
-      );
+    if (!isGoing) {
+      toast.error("Confirm that you're going before selecting a seat.");
       return;
     }
     if (seat.id === myCurrentSeat?.id) {
@@ -120,15 +89,6 @@ export default function SeatSelection() {
     setIsClaiming(true);
 
     try {
-      // If user already holds a seat, release it first
-      if (myCurrentSeat) {
-        await supabase
-          .from("seats")
-          .update({ status: "available", user_id: null })
-          .eq("id", myCurrentSeat.id)
-          .eq("user_id", user.id);
-      }
-
       const { data: claimed, error } = await supabase
         .from("seats")
         .update({ status: "occupied", user_id: user.id })
@@ -137,13 +97,48 @@ export default function SeatSelection() {
         .select()
         .maybeSingle();
 
-      if (error || !claimed) {
-        toast.error("Someone just claimed that seat! Pick another one.");
-      } else {
-        toast.success(
-          `Seat ${selectedSeat.row_label}${selectedSeat.seat_number} locked in!`
-        );
+      if (error) {
+        toast.error(error.message || "Could not claim that seat.");
+        return;
       }
+      if (!claimed) {
+        toast.error("Someone just claimed that seat! Pick another one.");
+        return;
+      }
+
+      if (myCurrentSeat) {
+        const { data: released, error: releaseError } = await supabase
+          .from("seats")
+          .update({ status: "available", user_id: null })
+          .eq("id", myCurrentSeat.id)
+          .eq("user_id", user.id)
+          .select("id")
+          .maybeSingle();
+
+        if (releaseError || !released) {
+          const { error: rollbackError } = await supabase
+            .from("seats")
+            .update({ status: "available", user_id: null })
+            .eq("id", selectedSeat.id)
+            .eq("user_id", user.id);
+          if (rollbackError) {
+            console.error("Could not roll back the new seat claim:", rollbackError);
+            toast.error(
+              "Your old seat could not be released, and the new claim could not be rolled back."
+            );
+            await fetchSeats();
+            return;
+          }
+          toast.error(
+            releaseError?.message || "Could not switch from your current seat."
+          );
+          return;
+        }
+      }
+
+      toast.success(
+        `Seat ${selectedSeat.row_label}${selectedSeat.seat_number} locked in!`
+      );
       await fetchSeats();
     } finally {
       setIsClaiming(false);
@@ -158,7 +153,7 @@ export default function SeatSelection() {
     <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-10 pb-24 space-y-10">
       <header className="text-center space-y-3">
         <div className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-widest text-green-400">
-          <Armchair className="w-3.5 h-3.5" /> Phase 5 {"//"} Live Seat Grid
+          <Armchair className="w-3.5 h-3.5" /> Final Booking {"//"} Group Seats
         </div>
         <h1 className="text-3xl sm:text-5xl font-extrabold text-white tracking-tight">
           Claim Your Seat
@@ -176,11 +171,12 @@ export default function SeatSelection() {
 
       {/* Personal Seat Status Bar */}
       <div className="max-w-xl mx-auto">
-        {!isApproved ? (
+        {!isGoing ? (
           <div className="flex items-center justify-center gap-2.5 p-4 rounded-xl bg-amber-950/20 border border-amber-500/40 text-amber-300 text-xs sm:text-sm">
-            <Lock className="w-4 h-4 shrink-0" />
+            <CalendarCheck className="w-4 h-4 shrink-0" />
             <span>
-              View-only mode: Your ticket payment is pending admin approval.
+              Confirm that you&apos;re going in phase 2 to choose a seat.
+              Payment approval is tracked separately.
             </span>
           </div>
         ) : myCurrentSeat ? (
@@ -251,6 +247,8 @@ export default function SeatSelection() {
                             ? "border-green-500/40 bg-green-950/20 hover:bg-green-500/20 hover:border-green-400 cursor-pointer"
                             : seat.status === "occupied"
                             ? "border-neutral-700 bg-neutral-900 cursor-not-allowed"
+                            : seat.status === "held"
+                            ? "border-amber-500/50 bg-amber-950/30 cursor-not-allowed"
                             : seat.status === "unavailable"
                             ? "border-neutral-900 bg-neutral-950 opacity-20 cursor-not-allowed"
                             : "opacity-0 pointer-events-none"
@@ -259,6 +257,8 @@ export default function SeatSelection() {
                       title={
                         seat.status === "occupied"
                           ? `Claimed by ${seat.users?.name || "kirigta Member"}`
+                          : seat.status === "held"
+                          ? `Held for the group: Seat ${seat.row_label}${seat.seat_number}`
                           : seat.status === "available"
                           ? `Seat ${seat.row_label}${seat.seat_number} — Available`
                           : "Unavailable"
@@ -293,6 +293,8 @@ export default function SeatSelection() {
                           className={`text-xs font-mono font-bold ${
                             seat.status === "available"
                               ? "text-green-400"
+                              : seat.status === "held"
+                              ? "text-amber-300"
                               : "text-neutral-700"
                           }`}
                         >
@@ -330,6 +332,10 @@ export default function SeatSelection() {
         <div className="flex items-center gap-2">
           <span className="w-3.5 h-3.5 rounded-sm border border-neutral-700 bg-neutral-800" />
           <span>Occupied</span>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="w-3.5 h-3.5 rounded-sm border border-amber-500/50 bg-amber-950/50" />
+          <span>Held for the group</span>
         </div>
         <div className="flex items-center gap-2">
           <span className="w-3.5 h-3.5 rounded-sm border border-neutral-900 bg-neutral-950 opacity-30" />

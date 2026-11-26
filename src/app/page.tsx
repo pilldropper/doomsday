@@ -4,11 +4,8 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { Toaster } from "sonner";
 import RsvpOpen from "./components/RsvpOpen";
-import WaitingRoom from "./components/WaitingRoom";
-import SeatSelection from "./components/SeatSelection";
-import GameDay from "./components/GameDay";
 import DateConfirmation from "./components/DateConfirmation";
-import PaymentPhase from "./components/PaymentPhase";
+import BookingPhase from "./components/BookingPhase";
 import Login from "./components/Login";
 import { useUser } from "@/lib/UserContext";
 import { LogOut, Film } from "lucide-react";
@@ -16,11 +13,15 @@ import { LogOut, Film } from "lucide-react";
 const PHASES = [
   { key: "RSVP_OPEN", label: "1. Vote" },
   { key: "DATE_CONFIRMATION", label: "2. Confirm" },
-  { key: "PAYMENT", label: "3. Fund" },
-  { key: "WAITING_ROOM", label: "4. Standby" },
-  { key: "SEAT_SELECTION", label: "5. Seats" },
-  { key: "GAME_DAY", label: "6. Game Day" },
+  { key: "FINAL_BOOKING", label: "3. Booking" },
 ];
+
+const LEGACY_BOOKING_PHASES = new Set([
+  "PAYMENT",
+  "WAITING_ROOM",
+  "SEAT_SELECTION",
+  "GAME_DAY",
+]);
 
 export default function Home() {
   const [appState, setAppState] = useState<Record<string, unknown> | null>(null);
@@ -87,7 +88,10 @@ export default function Home() {
     );
   }
 
-  const currentPhaseKey = String(appState?.current_phase || "RSVP_OPEN");
+  const savedPhaseKey = String(appState?.current_phase || "RSVP_OPEN");
+  const currentPhaseKey = LEGACY_BOOKING_PHASES.has(savedPhaseKey)
+    ? "FINAL_BOOKING"
+    : savedPhaseKey;
   const currentPhaseIdx = PHASES.findIndex((p) => p.key === currentPhaseKey);
 
   return (
@@ -162,10 +166,9 @@ export default function Home() {
       {currentPhaseKey === "DATE_CONFIRMATION" && (
         <DateConfirmation appState={appState} />
       )}
-      {currentPhaseKey === "PAYMENT" && <PaymentPhase appState={appState} />}
-      {currentPhaseKey === "WAITING_ROOM" && <WaitingRoom appState={appState} />}
-      {currentPhaseKey === "SEAT_SELECTION" && <SeatSelection />}
-      {currentPhaseKey === "GAME_DAY" && <GameDay appState={appState} />}
+      {currentPhaseKey === "FINAL_BOOKING" && (
+        <BookingPhase />
+      )}
       <Toaster theme="dark" position="top-center" />
     </main>
   );

@@ -132,7 +132,8 @@ export default function DateConfirmation({
               )}
             </div>
             <p className="text-xs text-neutral-400">
-              Waiting for the rest of the kirigta to confirm before payment opens.
+              After date confirmation, the final booking phase will combine
+              payment tracking and group seat selection.
             </p>
             <div className="pt-2">
               <Button
