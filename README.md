@@ -20,6 +20,16 @@ You can start editing the page by modifying `app/page.tsx`. The page auto-update
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
+## Supabase seat map setup
+
+If opening a seat reports that `user_selectable` is missing, run
+[`20261129000000_user_selectable.sql`](./supabase/migrations/20261129000000_user_selectable.sql)
+in the Supabase Dashboard SQL Editor. It adds the column and asks PostgREST to
+reload its schema cache. Then reload the app. The group seat map is reconciled
+to the 12-row layout the next time Booking or the Overwatch builder prepares it;
+previous seat claims are reset when the old layout is replaced, and rows or
+positions outside the new layout are removed.
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:

@@ -55,6 +55,7 @@ ALTER TABLE seats ADD COLUMN IF NOT EXISTS booking_schedule_id UUID REFERENCES m
 ALTER TABLE seats ADD COLUMN IF NOT EXISTS user_selectable BOOLEAN NOT NULL DEFAULT false;
 CREATE UNIQUE INDEX IF NOT EXISTS seats_booking_schedule_position_idx
   ON seats (booking_schedule_id, row_label, seat_number);
+NOTIFY pgrst, 'reload schema';
 
 -- MovieWorld per-seat availability snapshot (separate from our own booking seats)
 CREATE TABLE IF NOT EXISTS movie_schedule_seats (

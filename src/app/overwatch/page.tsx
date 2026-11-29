@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Toaster, toast } from "sonner";
 import {
+  Armchair,
   ArrowLeft,
   CalendarDays,
   Clock,
@@ -16,8 +17,11 @@ import {
   X,
 } from "lucide-react";
 import {
+  GROUP_SEAT_LAYOUT,
   ensureGroupSchedule,
   ensureGroupSeatMap,
+  getGroupScreenLabel,
+  getGroupSeatSections,
   getGroupShowingLabel,
   type GroupSeat,
 } from "@/lib/groupBooking";
@@ -557,10 +561,57 @@ export default function AdminDashboard() {
     (seat) => seat.status === "occupied"
   ).length;
   const phase = normalizePhase(appState?.current_phase);
-  const seatRows = useMemo(
-    () => Array.from(new Set(seats.map((seat) => seat.row_label))).sort(),
-    [seats]
-  );
+  const renderBuilderSeat = (seat: GroupSeat) => {
+    const name = seat.users?.name || "";
+    const selected = selectedSeat?.id === seat.id;
+    return (
+      <button
+        key={seat.id}
+        type="button"
+        disabled={seat.status === "unavailable"}
+        onClick={() => {
+          setSelectedSeat(seat);
+          setSelectedAttendeeId(
+            seat.status === "occupied" && seat.user_id ? seat.user_id : ""
+          );
+        }}
+        title={`${seat.row_label}${seat.seat_number}: ${
+          seat.status === "occupied"
+            ? `Assigned to ${name || "attendee"}`
+            : seat.status === "held"
+            ? "Held for group"
+            : seat.status === "available"
+            ? seat.user_selectable
+              ? "Open for users"
+              : "Not open to users"
+            : seat.status
+        }`}
+        className={`w-5 h-5 flex items-center justify-center rounded-t-md rounded-b-sm border ${
+          selected ? "ring-2 ring-white/80" : ""
+        } ${
+          seat.status === "occupied"
+            ? "bg-blue-950/70 border-blue-500/50 text-blue-200"
+            : seat.status === "held"
+            ? "bg-amber-950/50 border-amber-500/50 text-amber-200"
+            : seat.status === "available"
+            ? seat.user_selectable
+              ? "bg-green-950/30 border-green-500/40 text-green-300 hover:bg-green-500/20"
+              : "bg-neutral-900 border-neutral-700 text-neutral-400"
+            : "bg-transparent border-dashed border-neutral-800 text-neutral-700"
+        }`}
+      >
+        <Armchair
+          className={`w-3.5 h-3.5 ${
+            seat.status === "available" && seat.user_selectable
+              ? "text-green-300"
+              : seat.status === "held"
+              ? "text-amber-200"
+              : "text-neutral-400"
+          }`}
+        />
+      </button>
+    );
+  };
 
   if (!isAuthenticated) {
     return (
@@ -1086,87 +1137,44 @@ export default function AdminDashboard() {
             </p>
           </div>
 
-          <div className="w-full max-w-4xl mx-auto pt-2">
-            <div className="h-1.5 w-full bg-gradient-to-r from-transparent via-green-500/60 to-transparent rounded-full" />
-            <div className="text-center text-neutral-500 text-[11px] font-mono mt-3 uppercase tracking-[0.5em]">
-              Cinema Screen
+          <div className="w-full max-w-[640px] mx-auto pt-2">
+            <div className="h-7 flex items-center justify-center rounded-sm bg-neutral-300 text-neutral-950 text-xs font-extrabold tracking-wide">
+              {getGroupScreenLabel()}
             </div>
           </div>
 
-          <div className="space-y-3 overflow-x-auto py-2">
-            {seatRows.map((row) => (
-              <div
-                key={row}
-                className="flex justify-center items-center gap-2 min-w-max mx-auto"
-              >
-                <div className="w-6 text-center text-neutral-500 font-bold">
-                  {row}
+          <div className="space-y-2 overflow-x-auto py-2">
+            {GROUP_SEAT_LAYOUT.map(({ rowLabel: row, sectionCounts }) => {
+              const sections = getGroupSeatSections(
+                row,
+                seats.filter((seat) => seat.row_label === row)
+              );
+              return (
+                <div
+                  key={row}
+                  className="flex items-center gap-2 min-w-max mx-auto"
+                >
+                  <div className="w-6 text-center text-neutral-500 font-mono font-bold text-sm">
+                    {row}
+                  </div>
+                  <div className="flex items-center gap-8">
+                    <div
+                      className={`flex gap-1 ${
+                        sectionCounts[0] === 0 ? "w-[140px]" : ""
+                      }`}
+                    >
+                      {sections.left.map(renderBuilderSeat)}
+                    </div>
+                    <div className="flex gap-1">
+                      {sections.middle.map(renderBuilderSeat)}
+                    </div>
+                    <div className="flex gap-1">
+                      {sections.right.map(renderBuilderSeat)}
+                    </div>
+                  </div>
                 </div>
-                <div className="flex gap-1.5">
-                  {seats
-                    .filter((seat) => seat.row_label === row)
-                    .map((seat) => {
-                      const name = seat.users?.name || "";
-                      const selected = selectedSeat?.id === seat.id;
-                      return (
-                        <div key={seat.id} className="w-9 sm:w-11">
-                          <button
-                            type="button"
-                            disabled={
-                              seat.status === "space" ||
-                              seat.status === "unavailable"
-                            }
-                            onClick={() => {
-                              setSelectedSeat(seat);
-                              setSelectedAttendeeId(
-                                seat.status === "occupied" && seat.user_id
-                                  ? seat.user_id
-                                  : ""
-                              );
-                            }}
-                            title={`${row}${seat.seat_number}: ${
-                              seat.status === "occupied"
-                                ? `Assigned to ${name || "attendee"}`
-                                : seat.status === "held"
-                                ? "Held for group"
-                                : seat.status === "available"
-                                ? seat.user_selectable
-                                  ? "Open for users"
-                                  : "Not open to users"
-                                : seat.status
-                            }`}
-                            className={`w-9 h-9 sm:w-11 sm:h-11 rounded-md border text-[10px] sm:text-xs font-bold ${
-                              selected
-                                ? "ring-2 ring-white/80"
-                                : ""
-                            } ${
-                              seat.status === "occupied"
-                                ? "bg-blue-950/70 border-blue-500/50 text-blue-200"
-                                : seat.status === "held"
-                                ? "bg-amber-950/50 border-amber-500/50 text-amber-200"
-                                : seat.status === "available"
-                                ? seat.user_selectable
-                                    ? "bg-green-950/30 border-green-500/40 text-green-300 hover:bg-green-500/20"
-                                    : "bg-neutral-900 border-neutral-700 text-neutral-400"
-                                : "bg-transparent border-dashed border-neutral-800 text-neutral-700"
-                            }`}
-                          >
-                            {seat.status === "space" ? "" : seat.seat_number}
-                          </button>
-                          {seat.status === "occupied" && (
-                            <span className="block text-[8px] text-center text-neutral-400 truncate">
-                              {name}
-                            </span>
-                          )}
-                        </div>
-                      );
-                    })}
-                </div>
-                <div className="w-6 text-center text-neutral-500 font-bold">
-                  {row}
-                </div>
-              </div>
-            ))}
+              );
+            })}
             {seats.length === 0 && (
               <div className="text-center text-sm text-neutral-500 py-12">
                 The group seat map is being prepared.
