@@ -7,12 +7,7 @@ import { toast } from "sonner";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useUser } from "@/lib/UserContext";
-import {
-  Armchair,
-  CalendarCheck,
-  CheckCircle2,
-  UserRound,
-} from "lucide-react";
+import { Armchair, CheckCircle2, UserRound } from "lucide-react";
 import {
   GROUP_SEAT_LAYOUT,
   getGroupScreenLabel,
@@ -77,14 +72,8 @@ export default function SeatSelection({
     ? seats.find((s) => s.user_id === user.id && s.status === "occupied")
     : undefined;
 
-  const isGoing = user?.is_available === true;
-
   const handleSeatClick = (seat: GroupSeat) => {
     if (!user) return;
-    if (!isGoing) {
-      toast.error("Confirm that you're going before selecting a seat.");
-      return;
-    }
     if (seat.id === myCurrentSeat?.id) {
       toast("That's already your locked seat!");
       return;
@@ -267,15 +256,7 @@ export default function SeatSelection({
 
       {/* Personal Seat Status Bar */}
       <div className="max-w-xl mx-auto">
-        {!isGoing ? (
-          <div className="flex items-center justify-center gap-2.5 p-4 rounded-xl bg-amber-950/20 border border-amber-500/40 text-amber-300 text-xs sm:text-sm">
-            <CalendarCheck className="w-4 h-4 shrink-0" />
-            <span>
-              Confirm that you&apos;re going in phase 2 to choose a seat.
-              Payment approval is tracked separately.
-            </span>
-          </div>
-        ) : myCurrentSeat ? (
+        {myCurrentSeat && (
           <div className="flex items-center justify-between gap-4 p-4 rounded-xl bg-green-500/10 border border-green-500/40">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-lg bg-green-500 text-neutral-950 font-mono font-extrabold text-sm flex items-center justify-center">
@@ -296,10 +277,10 @@ export default function SeatSelection({
               Click any open seat to switch
             </span>
           </div>
-        ) : null}
+        )}
       </div>
 
-      {isGoing && !myCurrentSeat && selectableSeatCount === 0 && (
+      {!myCurrentSeat && selectableSeatCount === 0 && (
         <p className="text-center text-sm text-neutral-500">
           No seats are open yet. Check back after Overwatch marks seats available.
         </p>
