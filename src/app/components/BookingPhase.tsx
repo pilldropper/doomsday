@@ -69,15 +69,10 @@ export default function BookingPhase() {
 
       <section className="max-w-3xl mx-auto rounded-xl border border-blue-500/25 bg-blue-950/20 p-4 sm:p-5 space-y-2">
         <h2 className="text-sm font-bold text-blue-200">
-          Book with Marvin or buy your own ticket
+          CHOOSE YOUR SEAT
         </h2>
         <p className="text-xs sm:text-sm leading-relaxed text-blue-100/80">
-          Ask Marvin to buy your ticket with the group, or purchase it yourself
-          for {getGroupShowingLabel()}. If you buy your own ticket, upload the
-          receipt below so Marvin can keep track. To sit near each other,
-          coordinate seat numbers using the seat map further down before
-          tickets are purchased. Claiming a seat on the map records your choice;
-          it does not buy a ticket.
+          Pumalit na hi marvin hin tickets, if you nagpa palit ka ha iya, pili nala kun diin mo gusto lumingkod. If wa kapa pumalit/magpa palit, palit nala hin seat nga hirani haam, then let me know para ma mark ko an imo seat.
         </p>
       </section>
 
@@ -90,7 +85,6 @@ export default function BookingPhase() {
         </div>
       ) : scheduleId ? (
         <div className="space-y-10">
-          <PaymentPhase />
           <SeatSelection
             scheduleId={scheduleId}
             scheduleLabel={getGroupShowingLabel()}

@@ -254,10 +254,9 @@ export default function SeatSelection({
         <p className="text-sm text-neutral-400 max-w-lg mx-auto">
           The map shows where other group members are buying their seats, so
           use it to coordinate if you want to sit nearby. Select a green seat
-          opened by Overwatch to mark your choice under{" "}
-          <span className="text-neutral-200 font-medium">{user?.name}</span>.
-          This does not purchase a ticket; confirm availability when buying
-          through MovieWorld.
+          to mark your choice .
+
+          This does not purchase a ticket; this just to mark where you bought your ticket or where you want to sit if you bought your ticket through marvin.
           {myCurrentSeat && " Click another open seat anytime to switch."}
         </p>
       </header>
@@ -323,7 +322,7 @@ export default function SeatSelection({
           return (
             <div
               key={row}
-              className="flex items-center gap-2 min-w-max mx-auto px-2"
+              className="mx-auto flex w-[612px] items-center justify-start gap-2"
             >
               <div className="w-6 text-center text-neutral-500 font-mono font-bold text-sm">
                 {row}

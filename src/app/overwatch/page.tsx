@@ -1152,7 +1152,7 @@ export default function AdminDashboard() {
               return (
                 <div
                   key={row}
-                  className="flex items-center gap-2 min-w-max mx-auto"
+                  className="mx-auto flex w-[612px] items-center justify-start gap-2"
                 >
                   <div className="w-6 text-center text-neutral-500 font-mono font-bold text-sm">
                     {row}
