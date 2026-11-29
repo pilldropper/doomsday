@@ -27,6 +27,7 @@ export default function SeatSelection({
   const [selectedSeat, setSelectedSeat] = useState<GroupSeat | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isClaiming, setIsClaiming] = useState(false);
+  const [isReleasing, setIsReleasing] = useState(false);
   const [hoveredSeat, setHoveredSeat] = useState<{
     seat: GroupSeat;
     left: number;
@@ -75,13 +76,45 @@ export default function SeatSelection({
   const handleSeatClick = (seat: GroupSeat) => {
     if (!user) return;
     if (seat.id === myCurrentSeat?.id) {
-      toast("That's already your locked seat!");
+      toast("That's already your locked seat! Use \"Release seat\" to unselect it.");
       return;
     }
     if (seat.status !== "available" || !seat.user_selectable) return;
 
     setSelectedSeat(seat);
     setIsModalOpen(true);
+  };
+
+  const releaseSeat = async () => {
+    if (!myCurrentSeat || !user) return;
+    setIsReleasing(true);
+
+    try {
+      const { data: released, error } = await supabase
+        .from("seats")
+        .update({ status: "available", user_id: null })
+        .eq("id", myCurrentSeat.id)
+        .eq("user_id", user.id)
+        .select("id")
+        .maybeSingle();
+
+      if (error) {
+        toast.error(error.message || "Could not release your seat.");
+        return;
+      }
+      if (!released) {
+        toast.error("Could not release your seat. Please try again.");
+        await fetchSeats();
+        return;
+      }
+
+      toast.success(
+        `Seat ${myCurrentSeat.row_label}${myCurrentSeat.seat_number} released.`
+      );
+      await fetchSeats();
+    } finally {
+      setIsReleasing(false);
+    }
   };
 
   const confirmSeat = async () => {
@@ -273,9 +306,19 @@ export default function SeatSelection({
                 </div>
               </div>
             </div>
-            <span className="text-xs text-neutral-400 hidden sm:inline">
-              Click any open seat to switch
-            </span>
+            <div className="flex items-center gap-3">
+              <span className="text-xs text-neutral-400 hidden sm:inline">
+                Click any open seat to switch
+              </span>
+              <Button
+                variant="outline"
+                className="h-8 px-3 text-xs"
+                onClick={releaseSeat}
+                disabled={isReleasing || isClaiming}
+              >
+                {isReleasing ? "Releasing..." : "Release seat"}
+              </Button>
+            </div>
           </div>
         )}
       </div>
