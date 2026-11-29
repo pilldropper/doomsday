@@ -397,7 +397,7 @@ export default function SeatSelection({
         </div>
         <div className="flex items-center gap-2">
           <span className="w-3.5 h-3.5 rounded-sm border border-amber-500/50 bg-amber-950/50" />
-          <span>Held for the group</span>
+          <span>Reserved na by randoms</span>
         </div>
         <div className="flex items-center gap-2">
           <span className="w-3.5 h-3.5 rounded-sm border border-neutral-900 bg-neutral-950 opacity-30" />
