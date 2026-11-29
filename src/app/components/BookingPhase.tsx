@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import { LoaderCircle, Ticket } from "lucide-react";
 import { supabase } from "@/lib/supabase";
-import PaymentPhase from "./PaymentPhase";
 import SeatSelection from "./SeatSelection";
 import {
   ensureGroupSchedule,
@@ -55,15 +54,14 @@ export default function BookingPhase() {
     <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-8 pb-24 space-y-8">
       <header className="text-center space-y-3">
         <div className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-widest text-green-400">
-          <Ticket className="w-3.5 h-3.5" /> Final Phase {"//"} Payment & Seats
+          <Ticket className="w-3.5 h-3.5" /> Final Phase {"//"} Seats
         </div>
         <h1 className="text-3xl sm:text-4xl font-extrabold text-white tracking-tight">
           Group Booking
         </h1>
         <p className="text-sm text-neutral-400">{getGroupShowingLabel()}</p>
         <p className="text-xs text-neutral-500">
-          Payment approval and seat selection are separate. Everyone who
-          confirmed they are going can choose a seat opened by Overwatch.
+          Anyone in the group can choose a seat once Overwatch opens it.
         </p>
       </header>
 
