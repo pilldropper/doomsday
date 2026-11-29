@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { supabase } from "@/lib/supabase";
 import { toast } from "sonner";
 import { Card, CardContent } from "@/components/ui/card";
@@ -10,6 +11,7 @@ import {
   Armchair,
   CalendarCheck,
   CheckCircle2,
+  UserRound,
 } from "lucide-react";
 import {
   GROUP_SEAT_LAYOUT,
@@ -30,6 +32,11 @@ export default function SeatSelection({
   const [selectedSeat, setSelectedSeat] = useState<GroupSeat | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isClaiming, setIsClaiming] = useState(false);
+  const [hoveredSeat, setHoveredSeat] = useState<{
+    seat: GroupSeat;
+    left: number;
+    top: number;
+  } | null>(null);
 
   const fetchSeats = useCallback(async () => {
     const { data, error } = await supabase
@@ -155,6 +162,18 @@ export default function SeatSelection({
   const selectableSeatCount = seats.filter(
     (seat) => seat.status === "available" && seat.user_selectable
   ).length;
+  const showClaimedSeat = (seat: GroupSeat, element: HTMLButtonElement) => {
+    if (seat.status !== "occupied") return;
+    const bounds = element.getBoundingClientRect();
+    setHoveredSeat({
+      seat,
+      left: Math.min(
+        Math.max(bounds.left + bounds.width / 2, 100),
+        window.innerWidth - 100
+      ),
+      top: bounds.top,
+    });
+  };
   const renderSeat = (seat: GroupSeat) => {
     const isMine = user && seat.user_id === user.id;
     const isOpen = seat.status === "available" && seat.user_selectable;
@@ -173,10 +192,17 @@ export default function SeatSelection({
       <button
         key={seat.id}
         onClick={() => handleSeatClick(seat)}
-        disabled={!isOpen && !isMine}
+        disabled={!isOpen && !isMine && seat.status !== "occupied"}
+        aria-disabled={!isOpen && !isMine}
         aria-label={`${seat.row_label}${seat.seat_number}: ${title}`}
-        title={title}
-        className={`w-5 h-5 rounded-t-md rounded-b-sm border transition-all duration-150 flex items-center justify-center ${
+        title={seat.status === "occupied" ? undefined : title}
+        onMouseEnter={(event) =>
+          showClaimedSeat(seat, event.currentTarget)
+        }
+        onMouseLeave={() => setHoveredSeat(null)}
+        onFocus={(event) => showClaimedSeat(seat, event.currentTarget)}
+        onBlur={() => setHoveredSeat(null)}
+        className={`w-5 h-5 overflow-hidden rounded-t-md rounded-b-sm border transition-all duration-150 flex items-center justify-center ${
           isMine
             ? "border-green-400 bg-green-500/20 ring-2 ring-green-500/40 shadow-[0_0_10px_rgba(34,197,94,0.3)]"
             : isOpen
@@ -184,21 +210,34 @@ export default function SeatSelection({
             : seat.status === "available"
             ? "border-neutral-800 bg-neutral-950/70 cursor-not-allowed"
             : seat.status === "occupied"
-            ? "border-neutral-700 bg-neutral-900 cursor-not-allowed"
+            ? "border-sky-400/70 bg-sky-950/80 shadow-[0_0_8px_rgba(56,189,248,0.35)] cursor-pointer"
             : seat.status === "held"
             ? "border-amber-500/50 bg-amber-950/30 cursor-not-allowed"
             : "border-neutral-900 bg-neutral-950 opacity-20 cursor-not-allowed"
         }`}
       >
-        <Armchair
-          className={`w-3.5 h-3.5 ${
-            isOpen || isMine
-              ? "text-green-400"
-              : seat.status === "held"
-              ? "text-amber-300"
-              : "text-neutral-500"
-          }`}
-        />
+        {seat.status === "occupied" ? (
+          seat.users?.avatar_url ? (
+            /* eslint-disable-next-line @next/next/no-img-element */
+            <img
+              src={seat.users.avatar_url}
+              alt=""
+              className="w-full h-full object-cover"
+            />
+          ) : (
+            <UserRound className="w-3.5 h-3.5 text-sky-200" />
+          )
+        ) : (
+          <Armchair
+            className={`w-3.5 h-3.5 ${
+              isOpen || isMine
+                ? "text-green-400"
+                : seat.status === "held"
+                ? "text-amber-300"
+                : "text-neutral-500"
+            }`}
+          />
+        )}
       </button>
     );
   };
@@ -330,7 +369,7 @@ export default function SeatSelection({
           <span>Your Seat</span>
         </div>
         <div className="flex items-center gap-2">
-          <span className="w-3.5 h-3.5 rounded-sm border border-neutral-700 bg-neutral-800" />
+          <span className="w-3.5 h-3.5 rounded-sm border border-sky-400/70 bg-sky-950" />
           <span>Occupied</span>
         </div>
         <div className="flex items-center gap-2">
@@ -342,6 +381,39 @@ export default function SeatSelection({
           <span>Unavailable</span>
         </div>
       </div>
+
+      {hoveredSeat &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            role="tooltip"
+            className="pointer-events-none fixed z-[100] flex -translate-x-1/2 -translate-y-full items-center gap-2 rounded-lg border border-sky-400/40 bg-neutral-900 px-3 py-2 text-left shadow-xl"
+            style={{ left: hoveredSeat.left, top: hoveredSeat.top - 8 }}
+          >
+            {hoveredSeat.seat.users?.avatar_url ? (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img
+                src={hoveredSeat.seat.users.avatar_url}
+                alt=""
+                className="h-7 w-7 rounded-full object-cover"
+              />
+            ) : (
+              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-sky-500/15 text-sky-300">
+                <UserRound className="h-4 w-4" />
+              </span>
+            )}
+            <span className="min-w-0">
+              <span className="block max-w-40 truncate text-xs font-semibold text-white">
+                {hoveredSeat.seat.users?.name || "Group member"}
+              </span>
+              <span className="block text-[10px] text-neutral-400">
+                Seat {hoveredSeat.seat.row_label}
+                {hoveredSeat.seat.seat_number}
+              </span>
+            </span>
+          </div>,
+          document.body
+        )}
 
       {/* Confirmation Modal */}
       {isModalOpen && selectedSeat && (
