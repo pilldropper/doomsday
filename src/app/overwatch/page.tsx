@@ -539,7 +539,7 @@ export default function AdminDashboard() {
 
       const attendee = users.find((user) => user.id === selectedAttendeeId);
       toast.success(
-        `${attendee?.name || "Attendee"} assigned to ${selectedSeat.row_label}${selectedSeat.seat_number}.`
+        `${attendee?.name || "Member"} assigned to ${selectedSeat.row_label}${selectedSeat.seat_number}.`
       );
       setSelectedSeat(null);
       setSelectedAttendeeId("");
@@ -568,7 +568,6 @@ export default function AdminDashboard() {
       <button
         key={seat.id}
         type="button"
-        disabled={seat.status === "unavailable"}
         onClick={() => {
           setSelectedSeat(seat);
           setSelectedAttendeeId(
@@ -716,7 +715,7 @@ export default function AdminDashboard() {
           </li>
           <li>
             In Group Seat Builder, open seats for users, hold seats for the
-            group, or assign them to confirmed attendees.
+            group, or assign any seat to any member.
           </li>
           <li>
             Users can claim only seats marked open. Seat selection does not
@@ -1132,8 +1131,8 @@ export default function AdminDashboard() {
             <h2 className="text-lg text-white font-bold">Group Seat Builder</h2>
             <p className="text-xs text-neutral-500 mt-1">
               Click a seat to open it for users, hold it for the group, assign it
-              to an attendee, or release it. Only explicitly opened seats can
-              be claimed.
+              to any member, or release it. Only explicitly opened seats can
+              be claimed by users.
             </p>
           </div>
 
@@ -1221,7 +1220,7 @@ export default function AdminDashboard() {
 
               <label className="block space-y-1.5">
                 <span className="text-xs text-neutral-400">
-                  Assign to a confirmed attendee
+                  Assign to a member
                 </span>
                 <select
                   value={selectedAttendeeId}
@@ -1230,8 +1229,8 @@ export default function AdminDashboard() {
                   }
                   className="w-full rounded-md bg-neutral-950 border border-neutral-800 p-2.5 text-sm text-white"
                 >
-                  <option value="">Select an attendee</option>
-                  {goingUsers.map((user) => (
+                  <option value="">Select a member</option>
+                  {users.map((user) => (
                     <option key={user.id} value={user.id}>
                       {user.name}
                     </option>
@@ -1242,11 +1241,7 @@ export default function AdminDashboard() {
               <div className="flex flex-wrap gap-2">
                 <Button
                   onClick={assignSeat}
-                  disabled={
-                    isSavingSeat ||
-                    !selectedAttendeeId ||
-                    selectedSeat.status === "unavailable"
-                  }
+                  disabled={isSavingSeat || !selectedAttendeeId}
                   className="bg-green-600 hover:bg-green-500"
                 >
                   Assign / Reassign
